@@ -1,0 +1,199 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Mi primera página - Calculadora IMC</title>
+    <style>
+        :root{font-family:system-ui,-apple-system,Segoe UI,Roboto,'Helvetica Neue',Arial;--bg:#f6f8fa;--card:#fff;--accent:#4f46e5;--muted:#6b7280}
+        body{margin:0;background:var(--bg);display:flex;align-items:center;justify-content:center;min-height:100vh}
+        .card{background:var(--card);padding:24px;border-radius:12px;box-shadow:0 6px 24px rgba(16,24,40,0.08);width:min(520px,92%)}
+        h1{margin:0 0 8px;font-size:1.25rem}
+        p.lead{margin:0 0 18px;color:var(--muted)}
+        .row{display:flex;gap:12px}
+        label{font-size:0.9rem;color:#111827}
+        input[type=number]{width:100%;padding:10px;border:1px solid #e6e9ee;border-radius:8px;font-size:1rem}
+        .field{margin-bottom:12px}
+        .actions{display:flex;gap:8px;align-items:center}
+        button{background:var(--accent);color:#fff;padding:10px 14px;border:0;border-radius:8px;cursor:pointer}
+        .result{margin-top:14px;padding:12px;border-radius:8px;background:#f3f4f6;color:#111827}
+        .muted{color:var(--muted);font-size:0.9rem}
+        @media (max-width:480px){.row{flex-direction:column}}
+    </style>
+</head>
+<body>
+    <main class="card" role="main">
+        <h1>Calculadora de IMC</h1>
+        <p class="lead">Introduce tu altura (cm), peso (kg) y edad para saber si estás en sobrepeso.</p>
+
+        <form id="bmiForm" onsubmit="return false;" aria-label="Formulario IMC">
+            <div class="row">
+                <div style="flex:1" class="field">
+                    <label for="weight">Peso (kg)</label>
+                    <input id="weight" type="number" min="1" step="0.1" placeholder="ej. 70" required>
+                </div>
+                <div style="flex:1" class="field">
+                    <label for="height">Altura (cm)</label>
+                    <input id="height" type="number" min="30" step="0.1" placeholder="ej. 175" required>
+                </div>
+            </div>
+
+            <div class="field">
+                <label for="age">Edad (años)</label>
+                <input id="age" type="number" min="0" step="1" placeholder="ej. 30" required>
+            </div>
+
+            <div class="actions">
+                <button id="calcBtn" type="button">Calcular</button>
+                <span class="muted">IMC = peso / (altura en m)^2</span>
+            </div>
+
+            <div id="result" class="result" aria-live="polite" style="display:none"></div>
+        </form>
+    </main>
+
+    <script>
+        const weightEl = document.getElementById('weight');
+        const heightEl = document.getElementById('height');
+        const ageEl = document.getElementById('age');
+        const calcBtn = document.getElementById('calcBtn');
+        const resultEl = document.getElementById('result');
+
+        function classifyBMI(bmi){
+            if(bmi < 18.5) return 'Bajo peso';
+            if(bmi < 25) return 'Normal';
+            if(bmi < 30) return 'Sobrepeso';
+            return 'Obesidad';
+        }
+
+        // Varias bromas por categoría, tono más contundente pero evitando insultos u ofensas
+        const jokes = {
+            'Bajo peso': [
+                'Ligero como el Wi‑Fi en el monte. ¿Eres jugador o sueles perder la señal? Come algo.',
+                'Te veo y pienso que reduces la factura del supermercado. ¿Te pagan por ahorrar?',
+                'Si fueras más ligero, te confundirían con un cometa.'
+            ],
+            'Normal': [
+                'Perfecto equilibrio — ni demasiado drama ni demasiadas donas.',
+                'Si fueras un episodio de serie sería el mejor: consistente y sin sorpresas raras.',
+                'La báscula y tu ropa están en paz. Mantén la tregua.'
+            ],
+            'Sobrepeso': [
+                'La báscula intenta dialogar. Sugiere menos comida rápida y más pasos.',
+                'No es el fin del mundo, pero sí el fin de algunas camisetas ajustadas.',
+                'Dales una oportunidad a las caminatas cortas: protestarán menos tus rodillas.'
+            ],
+            'Obesidad': [
+                'Hora de tomar decisiones firmes: menos excusas, más paseos. Empieza pequeño.',
+                'La báscula pide reunión con tu médico. Lleva café (o agua).',
+                'No es una sentencia, es un aviso. Pasos pequeños = grandes cambios.'
+            ]
+        };
+
+        function pickRandom(arr){
+            return arr[Math.floor(Math.random() * arr.length)];
+        }
+
+        function weightForBMI(heightM, bmi){
+            return bmi * heightM * heightM;
+        }
+
+        function formatKg(v){
+            return Math.round(v * 10) / 10;
+        }
+
+        function ageSpecificAdvice(age, category){
+            const base = [];
+            if(age < 18){
+                base.push('Si eres menor de 18, el IMC se interpreta con curvas especiales para la edad y sexo. Consulta a un profesional de salud o pediatra.');
+            } else if(age <= 40){
+                base.push('Edad ideal para crear hábitos: combina fuerza y cardio. 30 minutos al día marcan diferencia.');
+            } else if(age <= 64){
+                base.push('Con la edad se pierde masa muscular. Incorpora ejercicios de fuerza y cuida la proteína en la dieta.');
+            } else {
+                base.push('En mayores de 65 la interpretación puede variar: algunas guías toleran IMC ligeramente más alto. Consulta con tu médico.');
+            }
+
+            if(category === 'Bajo peso'){
+                base.push('Aumenta la ingesta calórica con alimentos nutritivos (frutos secos, lácteos enteros, legumbres). Evita soluciones rápidas sin supervisión.');
+            } else if(category === 'Normal'){
+                base.push('Mantén hábitos: alimentación equilibrada, actividad física regular y sueño suficiente.');
+            } else if(category === 'Sobrepeso' || category === 'Obesidad'){
+                base.push('Pequeños cambios sostenibles: reducir ultraprocesados, aumentar vegetales, controlar porciones y moverse más.');
+                base.push('Si tienes enfermedades crónicas (diabetes, hipertensión), consulta a un profesional antes de cambios drásticos.');
+            }
+
+            return '<ul>' + base.map(s => `<li>${s}</li>`).join('') + '</ul>';
+        }
+
+        const healthNotes = `
+            <p><strong>Notas importantes sobre el IMC</strong>:</p>
+            <ul>
+                <li>El IMC es una medida simple: no distingue músculo de grasa. Deportistas o personas muy musculosas pueden tener IMC alto sin exceso de grasa.</li>
+                <li>No es válido durante el embarazo ni para lactantes; en esos casos consulta a tu proveedor de salud.</li>
+                <li>Una evaluación completa incluye cintura, actividad física, historia clínica y análisis si es necesario.</li>
+            </ul>
+        `;
+
+        calcBtn.addEventListener('click', ()=>{
+            const weight = parseFloat(weightEl.value);
+            const heightCm = parseFloat(heightEl.value);
+            const age = parseInt(ageEl.value, 10);
+
+            if(!weight || !heightCm || isNaN(age)){
+                resultEl.style.display = 'block';
+                resultEl.textContent = 'Por favor completa todos los campos con valores válidos.';
+                return;
+            }
+            if(weight <= 0 || heightCm <= 0 || age < 0){
+                resultEl.style.display = 'block';
+                resultEl.textContent = 'Introduce valores positivos.';
+                return;
+            }
+
+            const heightM = heightCm / 100;
+            const bmi = weight / (heightM * heightM);
+            const bmiRounded = Math.round(bmi * 10) / 10;
+            const category = classifyBMI(bmi);
+            const isOverweight = bmi >= 25 ? 'Sí' : 'No';
+
+            // Intervalos de peso para la altura dada
+            const underMax = weightForBMI(heightM, 18.5);
+            const normalMin = weightForBMI(heightM, 18.5);
+            const normalMax = weightForBMI(heightM, 24.9);
+            const overMin = weightForBMI(heightM, 25);
+            const overMax = weightForBMI(heightM, 29.9);
+            const obesityMin = weightForBMI(heightM, 30);
+
+            const intervalsHtml = `
+                <ul>
+                    <li><strong>Bajo peso</strong>: menos de ${formatKg(underMax)} kg</li>
+                    <li><strong>Normal</strong>: ${formatKg(normalMin)} - ${formatKg(normalMax)} kg</li>
+                    <li><strong>Sobrepeso</strong>: ${formatKg(overMin)} - ${formatKg(overMax)} kg</li>
+                    <li><strong>Obesidad</strong>: más de ${formatKg(obesityMin)} kg</li>
+                </ul>
+            `;
+
+            const jokeLine = pickRandom(jokes[category] || ['Sin humor por ahora.']);
+            const ageAdviceHtml = ageSpecificAdvice(age, category);
+
+            resultEl.style.display = 'block';
+            resultEl.innerHTML = `
+                <strong>Resultado:</strong><br>
+                IMC: <strong>${bmiRounded}</strong> — ${category}.<br>
+                ¿Estás en sobrepeso?: <strong>${isOverweight}</strong>.<br>
+                Edad: <strong>${age} años</strong>.<br>
+                <hr>
+                <div><strong>Intervalos de peso para tu altura (${heightCm} cm):</strong>${intervalsHtml}</div>
+                <hr>
+                <div style="margin-top:8px;font-style:italic;color:#374151">${jokeLine}</div>
+                <hr>
+                <div><strong>Consejos y contexto según tu edad:</strong>${ageAdviceHtml}</div>
+                <hr>
+                <div>${healthNotes}</div>
+                <p style="color:#6b7280;font-size:0.9rem"><strong>Advertencia:</strong> Esta calculadora ofrece información orientativa y no sustituye la consulta con un profesional de la salud.</p>
+            `;
+        });
+    </script>
+</body>
+</html>
